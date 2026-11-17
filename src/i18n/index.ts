@@ -46,6 +46,7 @@ const en = {
 	noticeConflictFailed:
 		'Could not save a conflict copy, so the file on disk was left untouched. Copy your work before reopening.',
 	statusSaved: 'Saved',
+	statusUnsaved: 'Unsaved',
 	searchTablePlaceholder: 'Search this table',
 	settingGroupNewBoards: 'New boards',
 	settingGroupBackup: 'Backups',
@@ -506,6 +507,7 @@ const zh = {
 	noticeConflictFailed:
 		'保存冲突副本失败，磁盘上的文件没有被覆盖。请先复制你的改动再重新打开。',
 	statusSaved: '已保存',
+	statusUnsaved: '未保存',
 	searchTablePlaceholder: '搜索当前表格',
 	settingGroupNewBoards: '新建表格',
 	settingGroupBackup: '备份',
@@ -963,6 +965,7 @@ const zhTW = {
 	noticeConflictFailed:
 		'儲存衝突副本失敗，磁碟上的檔案沒有被覆蓋。請先複製你的改動再重新開啟。',
 	statusSaved: '已儲存',
+	statusUnsaved: '未儲存',
 	searchTablePlaceholder: '搜尋目前表格',
 	settingGroupNewBoards: '新增表格',
 	settingGroupBackup: '備份',

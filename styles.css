@@ -2251,3 +2251,7 @@ body.layer-grid-dragging-column .layer-grid-resizer:hover {
 	gap: var(--size-4-2);
 	flex-shrink: 0;
 }
+
+.layer-shell-saved.is-unsaved {
+	color: var(--text-warning);
+}

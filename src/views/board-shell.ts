@@ -38,6 +38,8 @@ export interface ToolbarState {
 	filterCount: number;
 	/** Whether this view draws rows, and so has a height and colours to choose. */
 	isGrid: boolean;
+	/** Whether the document matches what is on disk. */
+	saved: boolean;
 }
 
 export interface TabsState {
@@ -170,7 +172,13 @@ export class BoardShell {
 
 		bar.createDiv({ cls: 'layer-shell-spacer' });
 
-		bar.createSpan({ cls: 'layer-shell-saved', text: t().statusSaved });
+		const savedSpan = bar.createSpan({
+			cls: 'layer-shell-saved',
+			text: state.saved ? t().statusSaved : t().statusUnsaved,
+		});
+		if (!state.saved) {
+			savedSpan.addClass('is-unsaved');
+		}
 
 		const undo = bar.createEl('button', {
 			cls: 'layer-shell-button layer-shell-icon-button',

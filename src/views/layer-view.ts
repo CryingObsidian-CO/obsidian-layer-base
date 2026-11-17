@@ -322,6 +322,7 @@ export class LayerView extends TextFileView {
 			if (disk !== null && disk !== this.lastDisk && disk !== current) {
 				this.pendingExternal = disk;
 				this.unsaved = true;
+				this.refreshSavedIndicator();
 			}
 		}
 
@@ -351,6 +352,7 @@ export class LayerView extends TextFileView {
 			this.conflictRetries = 0;
 			this.pendingExternal = null;
 			this.unsaved = false;
+			this.refreshSavedIndicator();
 			this.setViewData(incoming, false);
 			return;
 		}
@@ -363,6 +365,7 @@ export class LayerView extends TextFileView {
 			// Only an unchanged document means the dirty flag describes what was saved.
 			if (this.localText() === written) {
 				this.unsaved = false;
+				this.refreshSavedIndicator();
 			}
 		}
 	}
@@ -495,6 +498,17 @@ export class LayerView extends TextFileView {
 		this.requestSave();
 		this.scheduleBackupIdle();
 		this.scheduleBackupForce();
+		this.refreshSavedIndicator();
+	}
+
+	/** The "saved" label lives in the toolbar; update it in place so a save does not repaint all. */
+	private refreshSavedIndicator(): void {
+		const el = this.contentEl.querySelector('.layer-shell-saved');
+		if (!(el instanceof HTMLElement)) {
+			return;
+		}
+		el.setText(this.unsaved ? t().statusUnsaved : t().statusSaved);
+		el.toggleClass('is-unsaved', this.unsaved);
 	}
 
 	/* Snapshot taken before the edit; nothing is recorded unless `commitEdit` follows,
@@ -1978,6 +1992,7 @@ export class LayerView extends TextFileView {
 			sort: { columns, descending },
 			filterCount: view.filter.conditions.length,
 			isGrid: view.type === 'grid',
+			saved: !this.unsaved,
 		};
 	}
 

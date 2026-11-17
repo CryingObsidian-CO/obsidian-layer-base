@@ -45,7 +45,7 @@ export default class LayerBasePlugin extends Plugin {
 	tables!: TableIndex;
 
 	async onload(): Promise<void> {
-		console.warn('[layer-base] plugin loaded (backup build 2026-11-17.8)');
+		console.warn('[layer-base] plugin loaded (backup build 2026-11-17.9)');
 		await this.loadSettings();
 		this.store = new LayerStore(this.app);
 		this.backupStore = new BackupStore(this.app, () => this.settings);
