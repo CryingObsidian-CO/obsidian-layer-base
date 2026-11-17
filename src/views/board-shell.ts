@@ -13,6 +13,8 @@ export interface ShellHandlers {
 	canDeleteView(viewId: string): boolean;
 	onDeleteView(viewId: string): void;
 	onExportCsv(): void;
+	onBackup(): void;
+	onRestore(): void;
 	onOpenSort(anchor: HTMLElement): void;
 	onOpenRowHeight(anchor: HTMLElement): void;
 	onOpenColorRules(anchor: HTMLElement): void;
@@ -215,6 +217,19 @@ export class BoardShell {
 				.setTitle(t().exportCsv)
 				.setIcon('file-down')
 				.onClick(() => this.handlers.onExportCsv()),
+		);
+		menu.addSeparator();
+		menu.addItem((item) =>
+			item
+				.setTitle(t().commandBackup)
+				.setIcon('archive')
+				.onClick(() => this.handlers.onBackup()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle(t().commandRestore)
+				.setIcon('history')
+				.onClick(() => this.handlers.onRestore()),
 		);
 		const box = anchor.getBoundingClientRect();
 		// A position names the menu's own top-left corner, so align to the button's left edge.

@@ -2127,3 +2127,55 @@ body.layer-grid-dragging-column .layer-grid-resizer:hover {
 .layer-color-add-icon {
 	display: inline-flex;
 }
+
+/* Backup / restore list */
+.layer-backup-group {
+	margin-top: var(--size-4-3);
+}
+
+.layer-backup-group-title {
+	font-weight: var(--font-semibold);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-bottom: var(--size-4-1);
+}
+
+.layer-backup-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-2);
+	max-height: 60vh;
+	overflow-y: auto;
+}
+
+.layer-backup-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-3);
+	padding: var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+
+.layer-backup-info {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.layer-backup-when {
+	font-weight: var(--font-medium);
+}
+
+.layer-backup-meta {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.layer-backup-actions {
+	display: flex;
+	gap: var(--size-4-2);
+	flex-shrink: 0;
+}

@@ -22,12 +22,16 @@ export class TableIndex {
 	 * with, so an answer that lands after a change is discarded instead of cached. */
 	private readonly versions = new Map<string, number>();
 
-	constructor(private readonly app: App) {}
+	constructor(
+		private readonly app: App,
+		/** Paths that are not real tables — the backup folder and everything in it. */
+		private readonly ignore: (path: string) => boolean = () => false,
+	) {}
 
 	listTables(): string[] {
 		this.tableList ??= this.app.vault
 			.getFiles()
-			.filter(isLayerFile)
+			.filter((file) => isLayerFile(file) && !this.ignore(file.path))
 			.map((file) => file.path)
 			.sort((a, b) => a.localeCompare(b));
 		return this.tableList;
@@ -114,7 +118,7 @@ export class TableIndex {
 		 * autosave of any board would repaint every open board. */
 		plugin.registerEvent(
 			this.app.vault.on('modify', (file) => {
-				if (file instanceof TFile && isLayerFile(file)) {
+				if (file instanceof TFile && isLayerFile(file) && !this.ignore(file.path)) {
 					/* A file that was unreadable a moment ago may be exactly what has just been
 					 * written, so forgetting the failure is what lets the next paint try again. */
 					this.invalidate(file.path);
@@ -132,7 +136,7 @@ export class TableIndex {
 		 * without any document having been cached. */
 		const structural = (file: unknown, oldPath?: string): void => {
 			this.forgetResolutions();
-			if (file instanceof TFile && isLayerFile(file)) {
+			if (file instanceof TFile && isLayerFile(file) && !this.ignore(file.path)) {
 				this.invalidate(file.path);
 				this.cache.delete(file.path);
 			}

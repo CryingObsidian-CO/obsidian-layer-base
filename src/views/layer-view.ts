@@ -83,6 +83,8 @@ import {
 import {generateId} from '../utils/id';
 import {ConfirmModal} from '../ui/confirm-modal';
 import {ExportModal} from '../ui/export-modal';
+import {BackupRestoreModal} from '../ui/backup-restore-modal';
+import type {BackupEntry} from '../io/backup-store';
 import {SortPopover} from '../ui/sort-popover';
 import {FilterPopover} from '../ui/filter-popover';
 import {BoardFieldsPopover} from '../ui/board-fields-popover';
@@ -134,6 +136,11 @@ export class LayerView extends TextFileView {
 	private pendingExternal: string | null = null;
 	private conflictRetryTimer: number | null = null;
 	private conflictRetries = 0;
+	/** Timers that take periodic snapshots; cleared when the file changes or the view closes. */
+	private backupIdleTimer: number | null = null;
+	private backupForceTimer: number | null = null;
+	/** Recent snapshots seen since the last archive snapshot was also kept. */
+	private autoSinceArchive = 0;
 	/** Reads cannot be cancelled, so a stale answer carries its number and is dropped. */
 	private loadSeq = 0;
 	private activeViewId: string | null = null;
@@ -189,6 +196,8 @@ export class LayerView extends TextFileView {
 		this.lastDisk = '';
 		this.unsaved = false;
 		this.pendingExternal = null;
+		this.clearBackupTimers();
+		this.autoSinceArchive = 0;
 		// Another file is another document; steps from the old one must not replay here.
 		this.history.clear();
 		await super.onLoadFile(file);
@@ -210,6 +219,8 @@ export class LayerView extends TextFileView {
 			this.app.workspace.on('quit', (tasks) => {
 				tasks.add(async () => {
 					this.commitOpenEdit();
+					this.captureBackupNow('session');
+					this.clearBackupTimers();
 					// Never saved with no document: `getViewData` answers '', which would empty the file.
 					if (this.doc) {
 						await this.save();
@@ -253,6 +264,8 @@ export class LayerView extends TextFileView {
 	async onUnloadFile(file: TFile): Promise<void> {
 		this.commitOpenEdit();
 		this.cancelConflictRetry();
+		this.captureBackupNow('session');
+		this.clearBackupTimers();
 		await super.onUnloadFile(file);
 	}
 
@@ -426,6 +439,7 @@ export class LayerView extends TextFileView {
 			return;
 		}
 
+		const firstLoad = this.doc === null;
 		const {doc, warnings, dropped} = parsed;
 		this.doc = doc;
 		this.unsupported = null;
@@ -453,12 +467,16 @@ export class LayerView extends TextFileView {
 		}
 
 		this.render();
+		if (firstLoad) {
+			this.captureBackupNow('session');
+		}
 	}
 
 	clear(): void {
 		this.loadSeq++;
 		this.cancelConflictRetry();
 		this.conflictRetries = 0;
+		this.clearBackupTimers();
 		this.doc = null;
 		this.unsupported = null;
 		this.unsupportedText = '';
@@ -475,6 +493,8 @@ export class LayerView extends TextFileView {
 		}
 		this.unsaved = true;
 		this.requestSave();
+		this.scheduleBackupIdle();
+		this.scheduleBackupForce();
 	}
 
 	/* Snapshot taken before the edit; nothing is recorded unless `commitEdit` follows,
@@ -502,6 +522,173 @@ export class LayerView extends TextFileView {
 
 	runRedo(): void {
 		this.handleRedo();
+	}
+
+	runBackup(): void {
+		void this.handleManualBackup();
+	}
+
+	runRestore(): void {
+		void this.handleRestore();
+	}
+
+	private async handleManualBackup(): Promise<void> {
+		const file = this.file ?? this.app.workspace.getActiveFile();
+		if (!file) {
+			new Notice(t().noticeBackupEmpty);
+			return;
+		}
+		let text = this.doc ? this.localText() : '';
+		if (text === '') {
+			/* A view whose document has not loaded yet can still snapshot what is on disk. */
+			try {
+				text = await this.app.vault.read(file);
+			} catch {
+				text = '';
+			}
+		}
+		if (text === '') {
+			console.warn('[layer-base] Nothing to back up', {
+				path: file.path,
+				hasDoc: this.doc !== null,
+				len: text.length,
+			});
+			new Notice(t().noticeBackupEmpty);
+			return;
+		}
+		try {
+			const created = await this.plugin.backupStore.writeBackup(file, text, 'manual', true);
+			if (created) {
+				new Notice(t().noticeBackupSaved(created));
+			} else {
+				new Notice(t().noticeBackupEmpty);
+			}
+		} catch (error) {
+			console.warn('[layer-base] Could not write a backup:', error);
+			new Notice(t().noticeBackupFailed);
+		}
+	}
+
+	private async handleRestore(): Promise<void> {
+		const file = this.file;
+		if (!file || !this.doc) {
+			return;
+		}
+		const store = this.plugin.backupStore;
+		let entries: BackupEntry[];
+		try {
+			entries = await store.listBackups(file);
+		} catch (error) {
+			console.warn('[layer-base] Could not list backups:', error);
+			return;
+		}
+		new BackupRestoreModal(this.app, {
+			entries,
+			describe: async (entry) => {
+				const text = await store.readBackup(entry);
+				const doc = parseLayerDoc(text).doc;
+				return t().restoreMeta(doc.records.length, doc.fields.length);
+			},
+			onRestore: async (entry) => {
+				const text = await store.readBackup(entry);
+				await this.restoreFromBackup(text);
+			},
+			onDelete: async (entry) => {
+				await store.deleteBackup(entry);
+			},
+		}).open();
+	}
+
+	private async restoreFromBackup(text: string): Promise<void> {
+		const file = this.file;
+		if (!file) {
+			return;
+		}
+		try {
+			// Keep what is being overwritten, so a restore can itself be undone.
+			const current = this.doc ? this.localText() : '';
+			if (current !== '' && current !== text) {
+				await this.plugin.backupStore.writeBackup(file, current, 'restore', true);
+			}
+			await this.app.vault.modify(file, text);
+			this.lastSaved = '';
+			this.setViewData(text, false);
+			new Notice(t().noticeRestoreDone);
+		} catch (error) {
+			console.warn('[layer-base] Could not restore from a backup:', error);
+			new Notice(t().noticeRestoreFailed);
+		}
+	}
+
+	private scheduleBackupIdle(): void {
+		const settings = this.plugin.settings;
+		if (!settings.backupEnabled) {
+			return;
+		}
+		if (this.backupIdleTimer !== null) {
+			window.clearTimeout(this.backupIdleTimer);
+		}
+		const delay = Math.max(1, settings.backupIdleMinutes) * 60_000;
+		this.backupIdleTimer = window.setTimeout(() => {
+			this.backupIdleTimer = null;
+			this.captureBackupNow('recent');
+		}, delay);
+	}
+
+	private scheduleBackupForce(): void {
+		const settings = this.plugin.settings;
+		if (!settings.backupEnabled || this.backupForceTimer !== null) {
+			return;
+		}
+		const delay = Math.max(1, settings.backupMaxIntervalMinutes) * 60_000;
+		this.backupForceTimer = window.setTimeout(() => {
+			this.backupForceTimer = null;
+			this.captureBackupNow('recent');
+		}, delay);
+	}
+
+	private clearBackupTimers(): void {
+		if (this.backupIdleTimer !== null) {
+			window.clearTimeout(this.backupIdleTimer);
+			this.backupIdleTimer = null;
+		}
+		if (this.backupForceTimer !== null) {
+			window.clearTimeout(this.backupForceTimer);
+			this.backupForceTimer = null;
+		}
+	}
+
+	/** Takes the text now, then writes in the background: a backup must never delay or break a save. */
+	private captureBackupNow(kind: 'recent' | 'session'): void {
+		if (!this.plugin.settings.backupEnabled) {
+			return;
+		}
+		const file = this.file;
+		const text = this.doc ? this.localText() : '';
+		if (!file || text === '') {
+			return;
+		}
+		void this.writeBackup(file, text, kind);
+	}
+
+	private async writeBackup(
+		file: TFile,
+		text: string,
+		kind: 'recent' | 'session',
+	): Promise<void> {
+		try {
+			const created = await this.plugin.backupStore.writeBackup(file, text, kind, false);
+			if (kind !== 'recent' || created === null) {
+				return;
+			}
+			this.autoSinceArchive += 1;
+			if (this.autoSinceArchive >= Math.max(1, this.plugin.settings.backupCascadeEvery)) {
+				this.autoSinceArchive = 0;
+				await this.plugin.backupStore.writeBackup(file, text, 'archive', true);
+			}
+		} catch (error) {
+			console.warn('[layer-base] Could not write a backup:', error);
+		}
 	}
 
 	/*
@@ -817,6 +1004,12 @@ export class LayerView extends TextFileView {
 			},
 			onExportCsv: () => {
 				void this.handleExportCsv();
+			},
+			onBackup: () => {
+				this.runBackup();
+			},
+			onRestore: () => {
+				this.runRestore();
 			},
 			onOpenSort: (anchor) => {
 				this.openSortPanel(anchor);

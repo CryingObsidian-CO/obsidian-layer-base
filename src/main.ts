@@ -16,13 +16,16 @@
 
 import { normalizePath, Notice, Plugin, TFolder } from 'obsidian';
 import {
+	COMMAND_BACKUP,
 	COMMAND_CREATE_FILE,
 	COMMAND_REDO,
+	COMMAND_RESTORE,
 	COMMAND_UNDO,
 	LAYER_EXTENSION,
 	VIEW_TYPE_LAYER,
 } from './constants';
 import { seedLabels, t } from './i18n';
+import { BackupStore } from './io/backup-store';
 import { LayerStore } from './io/layer-store';
 import {
 	DEFAULT_SETTINGS,
@@ -36,13 +39,17 @@ import { TableIndex } from './io/table-index';
 export default class LayerBasePlugin extends Plugin {
 	settings!: LayerBaseSettings;
 	store!: LayerStore;
+	/** Version snapshots of table files, kept apart from the tables themselves. */
+	backupStore!: BackupStore;
 	/** Other `.layer` files a relation may read. */
 	tables!: TableIndex;
 
 	async onload(): Promise<void> {
+		console.warn('[layer-base] plugin loaded (backup build 2026-11-17.8)');
 		await this.loadSettings();
 		this.store = new LayerStore(this.app);
-		this.tables = new TableIndex(this.app);
+		this.backupStore = new BackupStore(this.app, () => this.settings);
+		this.tables = new TableIndex(this.app, (path) => this.backupStore.isBackupPath(path));
 		this.tables.register(this);
 
 		this.registerView(VIEW_TYPE_LAYER, (leaf) => createLayerView(leaf, this));
@@ -76,6 +83,20 @@ export default class LayerBasePlugin extends Plugin {
 			name: t().redoEdit,
 			checkCallback: (checking) => this.runOnActiveLayerView(checking, (view) => {
 				view.runRedo();
+			}),
+		});
+		this.addCommand({
+			id: COMMAND_BACKUP,
+			name: t().commandBackup,
+			checkCallback: (checking) => this.runOnActiveLayerView(checking, (view) => {
+				view.runBackup();
+			}),
+		});
+		this.addCommand({
+			id: COMMAND_RESTORE,
+			name: t().commandRestore,
+			checkCallback: (checking) => this.runOnActiveLayerView(checking, (view) => {
+				view.runRestore();
 			}),
 		});
 
