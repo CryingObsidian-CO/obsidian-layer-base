@@ -86,6 +86,8 @@ export class BoardShell {
 			this.showAddRecordMenu(more);
 		});
 
+		bar.createDiv({ cls: 'layer-shell-divider' });
+
 		const fieldsButton = bar.createEl('button', { cls: 'layer-shell-button' });
 		setIcon(
 			fieldsButton.createSpan({ cls: 'layer-shell-button-icon' }),
@@ -167,7 +169,49 @@ export class BoardShell {
 		});
 
 		bar.createDiv({ cls: 'layer-shell-spacer' });
-		const overflow = bar.createEl('button', { cls: 'layer-shell-button' });
+
+		bar.createSpan({ cls: 'layer-shell-saved', text: t().statusSaved });
+
+		const undo = bar.createEl('button', {
+			cls: 'layer-shell-button layer-shell-icon-button',
+		});
+		undo.setAttribute('aria-label', t().undoEdit);
+		undo.disabled = !this.handlers.canUndo();
+		setIcon(undo.createSpan({ cls: 'layer-shell-button-icon' }), 'undo-2');
+		undo.addEventListener('click', (event) => {
+			event.preventDefault();
+			this.handlers.onUndo();
+		});
+
+		const redo = bar.createEl('button', {
+			cls: 'layer-shell-button layer-shell-icon-button',
+		});
+		redo.setAttribute('aria-label', t().redoEdit);
+		redo.disabled = !this.handlers.canRedo();
+		setIcon(redo.createSpan({ cls: 'layer-shell-button-icon' }), 'redo-2');
+		redo.addEventListener('click', (event) => {
+			event.preventDefault();
+			this.handlers.onRedo();
+		});
+
+		// The search field is a placeholder until the search feature is wired up.
+		const search = bar.createDiv({ cls: 'layer-shell-search' });
+		setIcon(search.createSpan({ cls: 'layer-shell-search-icon' }), 'search');
+		search.createEl('input', {
+			cls: 'layer-shell-search-input',
+			attr: {
+				type: 'text',
+				placeholder: t().searchTablePlaceholder,
+				disabled: 'true',
+				'data-layer-search-placeholder': '',
+				'aria-hidden': 'true',
+				tabindex: '-1',
+			},
+		});
+
+		const overflow = bar.createEl('button', {
+			cls: 'layer-shell-button layer-shell-icon-button',
+		});
 		overflow.setAttribute('aria-label', t().boardMenu);
 		setIcon(overflow.createSpan({ cls: 'layer-shell-button-icon' }), 'more-horizontal');
 		overflow.addEventListener('click', (event) => {
@@ -196,22 +240,6 @@ export class BoardShell {
 
 	private showBoardMenu(anchor: HTMLElement): void {
 		const menu = new Menu();
-		// Also on the keys, but here so it can be found without knowing them.
-		menu.addItem((item) =>
-			item
-				.setTitle(t().undoEdit)
-				.setIcon('undo-2')
-				.setDisabled(!this.handlers.canUndo())
-				.onClick(() => this.handlers.onUndo()),
-		);
-		menu.addItem((item) =>
-			item
-				.setTitle(t().redoEdit)
-				.setIcon('redo-2')
-				.setDisabled(!this.handlers.canRedo())
-				.onClick(() => this.handlers.onRedo()),
-		);
-		menu.addSeparator();
 		menu.addItem((item) =>
 			item
 				.setTitle(t().exportCsv)

@@ -45,6 +45,8 @@ const en = {
 	noticeConflictSaved: (path: string) => `Your unsaved changes were saved to ${path}`,
 	noticeConflictFailed:
 		'Could not save a conflict copy, so the file on disk was left untouched. Copy your work before reopening.',
+	statusSaved: 'Saved',
+	searchTablePlaceholder: 'Search this table',
 	settingGroupNewBoards: 'New boards',
 	settingGroupBackup: 'Backups',
 	settingGroupBackupRetention: 'Backup retention',
@@ -503,6 +505,8 @@ const zh = {
 	noticeConflictSaved: (path: string) => `你未保存的改动已另存到 ${path}`,
 	noticeConflictFailed:
 		'保存冲突副本失败，磁盘上的文件没有被覆盖。请先复制你的改动再重新打开。',
+	statusSaved: '已保存',
+	searchTablePlaceholder: '搜索当前表格',
 	settingGroupNewBoards: '新建表格',
 	settingGroupBackup: '备份',
 	settingGroupBackupRetention: '备份保留',
@@ -958,6 +962,8 @@ const zhTW = {
 	noticeConflictSaved: (path: string) => `你未儲存的改動已另存到 ${path}`,
 	noticeConflictFailed:
 		'儲存衝突副本失敗，磁碟上的檔案沒有被覆蓋。請先複製你的改動再重新開啟。',
+	statusSaved: '已儲存',
+	searchTablePlaceholder: '搜尋目前表格',
 	settingGroupNewBoards: '新增表格',
 	settingGroupBackup: '備份',
 	settingGroupBackupRetention: '備份保留',

@@ -471,11 +471,12 @@ body.layer-grid-resizing.is-row-resize * {
 	align-items: center;
 	justify-content: center;
 	gap: var(--size-4-1);
-	padding: 0 var(--size-4-3);
-	border: 1px solid var(--background-modifier-border);
+	padding: 0 var(--size-4-2);
+	border: none;
 	border-radius: var(--shell-control-radius);
-	background: var(--interactive-normal);
-	color: var(--text-normal);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
 	cursor: pointer;
 	font-size: var(--font-ui-smaller);
 	width: auto;
@@ -484,17 +485,88 @@ body.layer-grid-resizing.is-row-resize * {
 }
 
 .layer-base-container .layer-shell-button:hover {
-	background: var(--interactive-hover);
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
 }
 
 .layer-base-container .layer-shell-button.is-primary {
 	background: var(--interactive-accent);
-	border-color: var(--interactive-accent);
+	border: 1px solid var(--interactive-accent);
 	color: var(--text-on-accent);
 }
 
 .layer-base-container .layer-shell-button.is-primary:hover {
 	background: var(--interactive-accent-hover);
+}
+
+/* A thin rule between the primary action and the tool buttons. */
+.layer-shell-divider {
+	flex: 0 0 auto;
+	width: 1px;
+	height: 20px;
+	background: var(--background-modifier-border);
+	margin: 0 var(--size-4-1);
+}
+
+/* Search placeholder: laid out and styled, but inert until the feature lands. */
+.layer-shell-search {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	padding: 0 var(--size-4-2);
+	height: var(--shell-control-height);
+	min-width: 200px;
+	border-radius: var(--shell-control-radius);
+	background: var(--background-modifier-form-field);
+	color: var(--text-faint);
+}
+
+.layer-shell-search:focus-within {
+	box-shadow: 0 0 0 1px var(--background-modifier-border-focus);
+}
+
+.layer-shell-search-icon {
+	display: inline-flex;
+	color: var(--text-faint);
+}
+
+.layer-shell-search-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
+.layer-shell-search-input {
+	flex: 1 1 auto;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	padding: 0;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-normal);
+}
+
+.layer-shell-search-input::placeholder {
+	color: var(--text-faint);
+}
+
+/* Square, icon-only buttons for the trailing undo/redo and overflow controls. */
+.layer-base-container .layer-shell-icon-button {
+	padding: 0;
+	width: var(--shell-control-height);
+	height: var(--shell-control-height);
+}
+
+.layer-base-container .layer-shell-icon-button:disabled {
+	color: var(--text-faint);
+	opacity: 0.4;
+	background: transparent;
+	cursor: default;
+}
+
+.layer-shell-saved {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	white-space: nowrap;
 }
 
 .layer-shell-split {
