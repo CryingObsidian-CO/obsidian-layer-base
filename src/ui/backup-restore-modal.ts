@@ -23,26 +23,34 @@ const KIND_ORDER: readonly BackupKind[] = [
 
 /** Lists a table's snapshots grouped by kind, newest first, with restore and delete per row. */
 export class BackupRestoreModal extends Modal {
+	/** The list the view draws from; deleting an entry drops it here and redraws the groups. */
+	private entries: BackupEntry[];
+
 	constructor(
 		app: App,
 		private readonly config: BackupRestoreOptions,
 	) {
 		super(app);
+		this.entries = [...config.entries];
 	}
 
 	onOpen(): void {
+		this.render();
+	}
+
+	private render(): void {
 		const { contentEl } = this;
 		contentEl.empty();
 		contentEl.addClass('layer-backup-restore');
 		new Setting(contentEl).setName(t().restoreTitle).setHeading();
 
-		if (this.config.entries.length === 0) {
+		if (this.entries.length === 0) {
 			contentEl.createEl('p', { text: t().restoreEmpty });
 			return;
 		}
 
 		for (const kind of KIND_ORDER) {
-			const items = this.config.entries.filter((entry) => entry.kind === kind);
+			const items = this.entries.filter((entry) => entry.kind === kind);
 			if (items.length === 0) {
 				continue;
 			}
@@ -112,7 +120,7 @@ export class BackupRestoreModal extends Modal {
 			cls: 'mod-warning',
 			text: t().restoreDeleteAction,
 		});
-		del.addEventListener('click', () => this.confirmDelete(entry, row));
+		del.addEventListener('click', () => this.confirmDelete(entry));
 	}
 
 	private confirmRestore(entry: BackupEntry): void {
@@ -126,13 +134,17 @@ export class BackupRestoreModal extends Modal {
 		}).open();
 	}
 
-	private confirmDelete(entry: BackupEntry, row: HTMLElement): void {
+	private confirmDelete(entry: BackupEntry): void {
 		new ConfirmModal(this.app, {
 			title: t().restoreTitle,
 			message: t().restoreDeleteConfirm(this.label(entry)),
 			confirmText: t().restoreDeleteAction,
 			onConfirm: () => {
-				void this.config.onDelete(entry).then(() => row.remove());
+				void this.config.onDelete(entry).then(() => {
+					/* Drop it and redraw, so the group's count (and an emptied group) updates. */
+					this.entries = this.entries.filter((candidate) => candidate.path !== entry.path);
+					this.render();
+				});
 			},
 		}).open();
 	}
