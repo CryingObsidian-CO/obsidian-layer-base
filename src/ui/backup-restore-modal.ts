@@ -12,7 +12,6 @@ export interface BackupRestoreOptions {
 	onDelete: (entry: BackupEntry) => Promise<void>;
 }
 
-/** The order the groups are drawn in, most-recent kind of use first. */
 const KIND_ORDER: readonly BackupKind[] = [
 	'recent',
 	'session',
@@ -21,7 +20,6 @@ const KIND_ORDER: readonly BackupKind[] = [
 	'manual',
 ];
 
-/** Lists a table's snapshots grouped by kind, newest first, with restore and delete per row. */
 export class BackupRestoreModal extends Modal {
 	/** The list the view draws from; deleting an entry drops it here and redraws the groups. */
 	private entries: BackupEntry[];

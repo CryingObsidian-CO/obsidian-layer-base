@@ -15,6 +15,7 @@ export interface ShellHandlers {
 	onExportCsv(): void;
 	onBackup(): void;
 	onRestore(): void;
+	onSearch(query: string, composing: boolean): void;
 	onOpenSort(anchor: HTMLElement): void;
 	onOpenRowHeight(anchor: HTMLElement): void;
 	onOpenColorRules(anchor: HTMLElement): void;
@@ -40,6 +41,8 @@ export interface ToolbarState {
 	isGrid: boolean;
 	/** Whether the document matches what is on disk. */
 	saved: boolean;
+	/** The current quick-search text. */
+	search: string;
 }
 
 export interface TabsState {
@@ -202,19 +205,33 @@ export class BoardShell {
 			this.handlers.onRedo();
 		});
 
-		// The search field is a placeholder until the search feature is wired up.
 		const search = bar.createDiv({ cls: 'layer-shell-search' });
 		setIcon(search.createSpan({ cls: 'layer-shell-search-icon' }), 'search');
-		search.createEl('input', {
+		const searchInput = search.createEl('input', {
 			cls: 'layer-shell-search-input',
-			attr: {
-				type: 'text',
-				placeholder: t().searchTablePlaceholder,
-				disabled: 'true',
-				'data-layer-search-placeholder': '',
-				'aria-hidden': 'true',
-				tabindex: '-1',
-			},
+			attr: { type: 'text', placeholder: t().searchTablePlaceholder },
+		});
+		searchInput.value = state.search;
+		// Apply only after IME composition ends.
+		searchInput.addEventListener('input', (event) =>
+			this.handlers.onSearch(searchInput.value, (event as InputEvent).isComposing === true),
+		);
+		searchInput.addEventListener('compositionstart', () =>
+			this.handlers.onSearch(searchInput.value, true),
+		);
+		searchInput.addEventListener('compositionend', () =>
+			this.handlers.onSearch(searchInput.value, false),
+		);
+		// Always drawn, so the toolbar layout stays put.
+		const searchClear = search.createEl('button', {
+			cls: 'clickable-icon layer-shell-search-clear',
+		});
+		setIcon(searchClear, 'x');
+		searchClear.setAttribute('aria-label', t().searchClear);
+		searchClear.addEventListener('click', (event) => {
+			event.preventDefault();
+			searchInput.value = '';
+			this.handlers.onSearch('', false);
 		});
 
 		const overflow = bar.createEl('button', {

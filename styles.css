@@ -508,21 +508,12 @@ body.layer-grid-resizing.is-row-resize * {
 	margin: 0 var(--size-4-1);
 }
 
-/* Search placeholder: laid out and styled, but inert until the feature lands. */
 .layer-shell-search {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	gap: var(--size-4-1);
-	padding: 0 var(--size-4-2);
-	height: var(--shell-control-height);
 	min-width: 200px;
-	border-radius: var(--shell-control-radius);
-	background: var(--background-modifier-form-field);
-	color: var(--text-faint);
-}
-
-.layer-shell-search:focus-within {
-	box-shadow: 0 0 0 1px var(--background-modifier-border-focus);
 }
 
 .layer-shell-search-icon {
@@ -535,18 +526,10 @@ body.layer-grid-resizing.is-row-resize * {
 	height: 14px;
 }
 
-.layer-shell-search-input {
-	flex: 1 1 auto;
-	border: none;
-	background: transparent;
-	box-shadow: none;
-	padding: 0;
-	font-size: var(--font-ui-smaller);
-	color: var(--text-normal);
-}
-
-.layer-shell-search-input::placeholder {
-	color: var(--text-faint);
+.layer-base-container .layer-shell-search input.layer-shell-search-input {
+	flex: 1 1 0;
+	min-width: 0;
+	padding-right: 26px;
 }
 
 /* Square, icon-only buttons for the trailing undo/redo and overflow controls. */
@@ -2254,4 +2237,31 @@ body.layer-grid-dragging-column .layer-grid-resizer:hover {
 
 .layer-shell-saved.is-unsaved {
 	color: var(--text-warning);
+}
+
+/* Ghost icon button (beats Obsidian's default button background). */
+.layer-shell-search .layer-shell-search-clear {
+	position: absolute;
+	right: var(--size-4-1);
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	padding: 0;
+}
+
+.layer-shell-search .layer-shell-search-clear:hover {
+	color: var(--text-normal);
+}
+
+.layer-search-hit {
+	background: rgba(255, 208, 0, 0.35);
+	border-radius: 2px;
 }

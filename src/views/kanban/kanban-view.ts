@@ -28,6 +28,8 @@ export interface KanbanHandlers {
 	/** Reads a cell the model cannot read by itself; null means "not mine". */
 	cellText(field: Field, record: LayerRecord): string | null;
 	displayText(field: Field, record: LayerRecord): string;
+	/** The table's quick search: a row is shown only when this is true. */
+	matchesSearch(record: LayerRecord): boolean;
 }
 
 /**
@@ -58,20 +60,21 @@ export class KanbanRenderer {
 			return;
 		}
 
-		// The board honours the view's filter and order, so it shows the rows the table would.
+		// The board honours the view's filter, search and order, so it shows the rows the table would.
+		const filtered = filterRecords(
+			doc.records,
+			doc.fields,
+			view.filter,
+			(field, value) => {
+				const record = { id: '', created: '', cells: { [field.id]: value } };
+				return this.handlers.displayText(field, record)
+					.split(', ')
+					.filter((name) => name !== '');
+			},
+			(field, record) => this.handlers.cellText(field, record),
+		);
 		const visible = sortRecords(
-			filterRecords(
-				doc.records,
-				doc.fields,
-				view.filter,
-				(field, value) => {
-					const record = { id: '', created: '', cells: { [field.id]: value } };
-					return this.handlers.displayText(field, record)
-						.split(', ')
-						.filter((name) => name !== '');
-				},
-				(field, record) => this.handlers.cellText(field, record),
-			),
+			filtered.filter((record) => this.handlers.matchesSearch(record)),
 			doc.fields,
 			view.sorts,
 			(field, record) => this.handlers.cellText(field, record),

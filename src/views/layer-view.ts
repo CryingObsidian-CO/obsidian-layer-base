@@ -112,7 +112,8 @@ import {KanbanRenderer} from './kanban/kanban-view';
 import {valueForColumn, type KanbanColumn} from '../model/kanban';
 import type {SummaryKind} from '../model/summary';
 import {History, type Snapshot} from '../model/history';
-import {setHidden} from '../model/visibility';
+import {isHidden, setHidden} from '../model/visibility';
+import {matchesQuery} from '../model/search';
 import {ColumnVisibilityPopover} from '../ui/column-visibility-popover';
 import {RowHeightPopover} from '../ui/row-height-popover';
 import {ColorRulesPopover} from '../ui/color-rules-popover';
@@ -141,6 +142,9 @@ export class LayerView extends TextFileView {
 	private backupForceTimer: number | null = null;
 	/** Recent snapshots seen since the last archive snapshot was also kept. */
 	private autoSinceArchive = 0;
+	/** Quick-search text; transient — never written to the `.layer` file. */
+	private searchQuery = '';
+	private searchTimer: number | null = null;
 	/** Reads cannot be cancelled, so a stale answer carries its number and is dropped. */
 	private loadSeq = 0;
 	private activeViewId: string | null = null;
@@ -198,6 +202,11 @@ export class LayerView extends TextFileView {
 		this.pendingExternal = null;
 		this.clearBackupTimers();
 		this.autoSinceArchive = 0;
+		this.searchQuery = '';
+		if (this.searchTimer !== null) {
+			window.clearTimeout(this.searchTimer);
+			this.searchTimer = null;
+		}
 		// Another file is another document; steps from the old one must not replay here.
 		this.history.clear();
 		await super.onLoadFile(file);
@@ -480,6 +489,11 @@ export class LayerView extends TextFileView {
 		this.cancelConflictRetry();
 		this.conflictRetries = 0;
 		this.clearBackupTimers();
+		this.searchQuery = '';
+		if (this.searchTimer !== null) {
+			window.clearTimeout(this.searchTimer);
+			this.searchTimer = null;
+		}
 		this.doc = null;
 		this.unsupported = null;
 		this.unsupportedText = '';
@@ -562,11 +576,6 @@ export class LayerView extends TextFileView {
 			}
 		}
 		if (text === '') {
-			console.warn('[layer-base] Nothing to back up', {
-				path: file.path,
-				hasDoc: this.doc !== null,
-				len: text.length,
-			});
 			new Notice(t().noticeBackupEmpty);
 			return;
 		}
@@ -1025,6 +1034,9 @@ export class LayerView extends TextFileView {
 			onRestore: () => {
 				this.runRestore();
 			},
+			onSearch: (query, composing) => {
+				this.onSearchChange(query, composing);
+			},
 			onOpenSort: (anchor) => {
 				this.openSortPanel(anchor);
 			},
@@ -1137,6 +1149,7 @@ export class LayerView extends TextFileView {
 			// Handed over before the first render, which is what applies it.
 			grid.restoreTo(offset.left, offset.top);
 			grid.render(this.doc, view, this.orderedRecords(this.doc, view));
+			this.applySearchHighlight();
 		} else {
 			this.grid = null;
 			const kanban = new KanbanRenderer(mount, {
@@ -1159,9 +1172,11 @@ export class LayerView extends TextFileView {
 					this.handleShowEmptyColumns(view, show);
 				},
 				displayText: (field, record) => this.displayText(field, record),
+				matchesSearch: (record) => this.rowMatchesSearch(this.doc!, view, record),
 			});
 			this.kanban = kanban;
 			kanban.render(this.doc, view);
+			this.applySearchHighlight();
 		}
 
 		this.renderStatus(shell);
@@ -1993,6 +2008,7 @@ export class LayerView extends TextFileView {
 			filterCount: view.filter.conditions.length,
 			isGrid: view.type === 'grid',
 			saved: !this.unsaved,
+			search: this.searchQuery,
 		};
 	}
 
@@ -2060,9 +2076,109 @@ export class LayerView extends TextFileView {
 			(field, value) => this.relationNames(field, value),
 			(field, record) => this.compareTextOf(field, record),
 		);
-		return sortRecords(visible, doc.fields, view?.sorts ?? [], (field, record) =>
+		const searched =
+			view && this.searchQuery.trim() !== ''
+				? visible.filter((record) => this.rowMatchesSearch(doc, view, record))
+				: visible;
+		return sortRecords(searched, doc.fields, view?.sorts ?? [], (field, record) =>
 			this.compareTextOf(field, record),
 		);
+	}
+
+	/** A row is shown when any visible column's displayed text contains the query. */
+	private rowMatchesSearch(doc: LayerDoc, view: View, record: LayerRecord): boolean {
+		return doc.fields.some((field) => {
+			if (isHidden(view, field.id)) {
+				return false;
+			}
+			// Match the text each cell shows.
+			const text =
+				field.type === 'note'
+					? (this.compareTextOf(field, record) ?? '')
+					: this.reader.displayText(doc, field, record);
+			return matchesQuery(text, this.searchQuery);
+		});
+	}
+
+	/** Typing is debounced; after the repaint the box is refocused with the caret at the end. */
+	private onSearchChange(value: string, composing: boolean): void {
+		this.searchQuery = value;
+		if (this.searchTimer !== null) {
+			window.clearTimeout(this.searchTimer);
+			this.searchTimer = null;
+		}
+		// An open IME composition owns the input; repainting now would drop the candidate list.
+		if (composing) {
+			return;
+		}
+		this.searchTimer = window.setTimeout(() => {
+			this.searchTimer = null;
+			// Repaint the data only, so the search box is not rebuilt.
+			this.refreshData();
+		}, 150);
+	}
+
+	/** Wraps matches in the drawn cells after each paint. */
+	private applySearchHighlight(): void {
+		const needle = this.searchQuery.trim().toLowerCase();
+		if (needle === '') {
+			return;
+		}
+		const cells = this.contentEl.querySelectorAll(
+			'.layer-grid-value, .layer-select-pill-label, .layer-kanban-card-title, .layer-kanban-card-value, .layer-kanban-card-link',
+		);
+		cells.forEach((cell) => {
+			if (!(cell instanceof HTMLElement) || cell.closest('.is-editing') !== null) {
+				return;
+			}
+			const text = cell.textContent ?? '';
+			if (!text.toLowerCase().includes(needle)) {
+				return;
+			}
+			const lower = text.toLowerCase();
+			cell.empty();
+			let at = 0;
+			while (at < text.length) {
+				const hit = lower.indexOf(needle, at);
+				if (hit === -1) {
+					cell.appendText(text.slice(at));
+					break;
+				}
+				if (hit > at) {
+					cell.appendText(text.slice(at, hit));
+				}
+				cell.createSpan({ cls: 'layer-search-hit', text: text.slice(hit, hit + needle.length) });
+				at = hit + needle.length;
+			}
+		});
+	}
+
+	/** Repaints the rows and the counts only — the toolbar (and its search box) stays put. */
+	private refreshData(): void {
+		const doc = this.doc;
+		const view = this.activeView();
+		if (!doc || !view) {
+			return;
+		}
+		if (view.type === 'grid') {
+			this.grid?.render(doc, view, this.orderedRecords(doc, view));
+		} else {
+			this.kanban?.render(doc, view);
+		}
+		this.applySearchHighlight();
+		this.refreshStatusCount(doc, view);
+	}
+
+	private refreshStatusCount(doc: LayerDoc, view: View): void {
+		const el = this.statusEl?.querySelector('.layer-shell-count');
+		if (!(el instanceof HTMLElement)) {
+			return;
+		}
+		const total = doc.records.length;
+		const visible = this.orderedRecords(doc, view).length;
+		const shown = visible === total ? String(visible) : `${visible} / ${total}`;
+		const columns = view.type === 'grid' ? this.visibleColumnCount(view) : null;
+		el.setText(columns === null ? shown : `${shown} × ${columns}`);
 	}
 
 	/* A note column compares by the text it shows (name or path, per the setting), so a

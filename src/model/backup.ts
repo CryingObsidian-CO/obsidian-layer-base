@@ -1,6 +1,3 @@
-/** Backup snapshots of a `.layer` file. Pure naming, ordering and retention decisions;
- * the vault side lives in `io/backup-store.ts`. */
-
 export const BACKUP_KINDS = [
 	'recent',
 	'session',
@@ -35,8 +32,7 @@ export function backupFileName(base: string, stamp: string, kind: BackupKind): s
 	return `${base}${SEP}${stamp}${SEP}${kind}.${EXTENSION}`;
 }
 
-/** Reads the kind and stamp back out of a backup file name. The suffix is matched from the
- * right so a base name containing `__` still round-trips. */
+/** Reads the kind and stamp out of a backup file name. */
 export function parseBackupName(
 	fileName: string,
 	base: string,

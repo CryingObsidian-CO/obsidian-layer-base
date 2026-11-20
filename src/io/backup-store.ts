@@ -21,12 +21,7 @@ export interface BackupEntry {
 	size: number;
 }
 
-/** Reads and writes `.layer` snapshots beside a table. Every method is best-effort: a backup
- * that fails is never allowed to break the save that triggered it.
- *
- * The folder is hidden (a leading dot), and Obsidian does not index hidden folders — so
- * `vault.getFiles()` never sees these files. Everything here therefore goes through
- * `vault.adapter`, which talks to the file system directly and does see them. */
+/** Reads and writes `.layer` backup snapshots in a hidden folder via `vault.adapter`. */
 export class BackupStore {
 	/** One write at a time, so two quick presses cannot race for the same file name. */
 	private queue: Promise<unknown> = Promise.resolve();
@@ -36,13 +31,11 @@ export class BackupStore {
 		private readonly settings: () => LayerBaseSettings,
 	) {}
 
-	/** The configured folder, or the default hidden one. */
 	rootPath(): string {
 		const configured = this.settings().backupFolder?.trim() ?? '';
 		return normalizePath(configured !== '' ? configured : DEFAULT_BACKUP_FOLDER);
 	}
 
-	/** Whether a vault path is inside the backup tree (so it is not treated as a table). */
 	isBackupPath(path: string): boolean {
 		const root = this.rootPath();
 		return path === root || path.startsWith(`${root}/`);
@@ -127,8 +120,7 @@ export class BackupStore {
 		}
 	}
 
-	/** Writes a snapshot and returns its vault path, or null when nothing was written
-	 * (empty text, or — unless `force` — the newest of that kind already holds this text). */
+	/** Writes a snapshot; returns its path, or null when nothing was written. */
 	async writeBackup(
 		file: TFile,
 		text: string,
@@ -184,8 +176,6 @@ export class BackupStore {
 		for (let attempt = 1; attempt <= 50; attempt++) {
 			const stamp = attempt === 1 ? baseStamp : `${baseStamp}-${attempt}`;
 			const path = normalizePath(`${dir}/${backupFileName(base, stamp, kind)}`);
-			/* `adapter.exists` reads the disk directly, so it sees hidden folders and files the
-			 * vault cache would miss. `adapter.write` then creates it (this path was free). */
 			if (await adapter.exists(path)) {
 				continue;
 			}
