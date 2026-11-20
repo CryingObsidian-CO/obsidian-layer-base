@@ -184,7 +184,7 @@ export class BoardShell {
 		}
 
 		const undo = bar.createEl('button', {
-			cls: 'layer-shell-button layer-shell-icon-button',
+			cls: 'layer-shell-button layer-shell-icon-button layer-shell-undo',
 		});
 		undo.setAttribute('aria-label', t().undoEdit);
 		undo.disabled = !this.handlers.canUndo();
@@ -195,7 +195,7 @@ export class BoardShell {
 		});
 
 		const redo = bar.createEl('button', {
-			cls: 'layer-shell-button layer-shell-icon-button',
+			cls: 'layer-shell-button layer-shell-icon-button layer-shell-redo',
 		});
 		redo.setAttribute('aria-label', t().redoEdit);
 		redo.disabled = !this.handlers.canRedo();

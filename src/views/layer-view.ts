@@ -525,6 +525,18 @@ export class LayerView extends TextFileView {
 		el.toggleClass('is-unsaved', this.unsaved);
 	}
 
+	/** Updates the undo/redo buttons without a full repaint. */
+	private refreshHistoryButtons(): void {
+		const undo = this.contentEl.querySelector('.layer-shell-undo');
+		const redo = this.contentEl.querySelector('.layer-shell-redo');
+		if (undo instanceof HTMLButtonElement) {
+			undo.disabled = !this.history.canUndo;
+		}
+		if (redo instanceof HTMLButtonElement) {
+			redo.disabled = !this.history.canRedo;
+		}
+	}
+
 	/* Snapshot taken before the edit; nothing is recorded unless `commitEdit` follows,
 	 * so an edit that changed nothing leaves no step. */
 	private beginEdit(label: string): string {
@@ -542,6 +554,7 @@ export class LayerView extends TextFileView {
 		}
 		this.history.push(pending.label, pending.before);
 		this.markDirty();
+		this.refreshHistoryButtons();
 	}
 
 	runUndo(): void {
